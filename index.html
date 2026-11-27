@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>marmir_life — Kisah Cinta Mario & Miranda</title>
+    <meta
+      name="description"
+      content="marmir_life — album kenangan pacaran Mario & Miranda: foto, cerita, dan lagu Spotify untuk setiap momen cinta kita."
+    />
+    <meta name="theme-color" content="#faf5ec" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%8C%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      // Terapkan tema sebelum halaman digambar agar tidak berkedip.
+      // Dibungkus try/catch: localStorage bisa diblokir di iframe/file://.
+      try {
+        var raw = null;
+        try {
+          raw = window.localStorage.getItem("kenangan.settings");
+        } catch (e) {
+          raw = null;
+        }
+        var saved = raw ? JSON.parse(raw) : null;
+        var mode = saved && saved.theme;
+        var dark =
+          mode === "dark" ||
+          (mode !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", !!dark);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>marmir_life membutuhkan JavaScript untuk berjalan.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
