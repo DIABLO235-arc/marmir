@@ -5,9 +5,10 @@ interface Props {
   compact?: boolean;
   showOpenLink?: boolean;
   className?: string;
+  title?: string;
 }
 
-export default function SpotifyEmbed({ url, compact = false, showOpenLink = true, className = "" }: Props) {
+export default function SpotifyEmbed({ url, compact = false, showOpenLink = true, className = "", title }: Props) {
   const embed = spotifyEmbedUrl(url);
   const ref = parseSpotify(url);
   if (!embed || !ref) return null;
@@ -19,7 +20,7 @@ export default function SpotifyEmbed({ url, compact = false, showOpenLink = true
     <div className={`w-full ${className}`}>
       <div className="overflow-hidden rounded-xl bg-[#191414] shadow-lg">
         <iframe
-          title={`Spotify ${spotifyLabel(url)}`}
+          title={title ?? `Spotify ${spotifyLabel(url)}`}
           src={embed}
           width="100%"
           height={height}
