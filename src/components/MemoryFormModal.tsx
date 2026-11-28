@@ -1,14 +1,16 @@
 import { useRef, useState } from "react";
 import type { Category, Memory } from "../data";
-import { CATEGORIES, CATEGORY_EMOJI } from "../data";
+import { categoryEmoji } from "../data";
 import SpotifyEmbed from "./SpotifyEmbed";
 import { SPOTIFY_SUGGESTIONS, isValidSpotify, parseSpotify } from "../utils/spotify";
 
 interface Props {
   /** Jika diisi = mode edit, jika null = tambah baru */
   initial?: Memory | null;
+  categories: Category[];
   onClose: () => void;
   onSave: (m: Memory) => void;
+  onSaveMany?: (ms: Memory[]) => void;
 }
 
 function resizeImage(file: File, max = 1400): Promise<string> {
@@ -32,12 +34,17 @@ function resizeImage(file: File, max = 1400): Promise<string> {
   });
 }
 
-export default function MemoryFormModal({ initial, onClose, onSave }: Props) {
+interface Picked {
+  src: string;
+  name: string;
+}
+
+export default function MemoryFormModal({ initial, categories, onClose, onSave, onSaveMany }: Props) {
   const editing = Boolean(initial);
-  const [src, setSrc] = useState(initial?.src ?? "");
+  const [files, setFiles] = useState<Picked[]>(initial ? [{ src: initial.src, name: initial.title }] : []);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [date, setDate] = useState(initial?.date ?? new Date().toISOString().slice(0, 10));
-  const [category, setCategory] = useState<Category>(initial?.category ?? "Sahabat");
+  const [category, setCategory] = useState<Category>(initial?.category ?? categories[0] ?? "Kencan");
   const [location, setLocation] = useState(initial?.location ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
   const [spotifyUrl, setSpotifyUrl] = useState(initial?.spotifyUrl ?? "");
@@ -47,35 +54,56 @@ export default function MemoryFormModal({ initial, onClose, onSave }: Props) {
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const src = files[0]?.src ?? "";
   const spotifyOk = spotifyUrl.trim() === "" || isValidSpotify(spotifyUrl);
 
-  const handleFile = async (file?: File) => {
-    if (!file || !file.type.startsWith("image/")) return;
+  const handleFiles = async (list?: FileList | File[]) => {
+    if (!list) return;
+    const images = [...list].filter((f) => f.type.startsWith("image/"));
+    if (!images.length) return;
     setLoading(true);
     try {
-      setSrc(await resizeImage(file));
-      if (!title) setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 40));
+      const picked: Picked[] = [];
+      for (const f of images) {
+        picked.push({ src: await resizeImage(f), name: f.name.replace(/\.[^.]+$/, "").slice(0, 40) });
+      }
+      setFiles((prev) => [...prev, ...picked]);
+      if (!title && picked[0]) setTitle(picked[0].name);
     } finally {
       setLoading(false);
     }
   };
 
+  const base = {
+    date,
+    category,
+    location: location.trim() || undefined,
+    note: note.trim(),
+    spotifyUrl: spotifyUrl.trim() || undefined,
+    hidden,
+    featured,
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!src || !title.trim() || !spotifyOk) return;
-    onSave({
-      id: initial?.id ?? "u" + Date.now(),
-      src,
-      title: title.trim(),
-      date,
-      category,
-      location: location.trim() || undefined,
-      note: note.trim(),
-      spotifyUrl: spotifyUrl.trim() || undefined,
-      hidden,
-      featured,
-      custom: initial?.custom ?? true,
-    });
+    if (editing && initial) {
+      onSave({ ...initial, ...base, src, title: title.trim(), custom: initial.custom ?? true });
+      return;
+    }
+    if (files.length > 1 && onSaveMany) {
+      onSaveMany(
+        files.map((f, i) => ({
+          ...base,
+          id: "u" + Date.now() + "-" + i,
+          src: f.src,
+          title: i === 0 ? title.trim() : f.name || title.trim(),
+          custom: true,
+        }))
+      );
+      return;
+    }
+    onSave({ ...base, id: "u" + Date.now(), src, title: title.trim(), custom: true });
   };
 
   const field =
@@ -92,8 +120,11 @@ export default function MemoryFormModal({ initial, onClose, onSave }: Props) {
           <div>
             <h2 className="font-serif text-3xl font-extrabold">{editing ? "Ubah Kenangan" : "Tambah Kenangan"}</h2>
             <p className="font-hand text-xl text-stone-500">
-              {editing ? "perbarui cerita & lagunya 🎵" : "abadikan momen berhargamu ✨"}
+              {editing ? "perbarui cerita & lagunya 🎵" : "abadikan momen Mario & Miranda ✨"}
             </p>
+            {!editing && (
+              <p className="mt-1 text-xs text-stone-400">Boleh pilih banyak foto sekaligus — semuanya tersimpan dengan kategori & tanggal yang sama.</p>
+            )}
           </div>
           <button type="button" onClick={onClose} className="text-3xl leading-none text-stone-400 hover:text-ink">
             ×
@@ -112,7 +143,7 @@ export default function MemoryFormModal({ initial, onClose, onSave }: Props) {
               onDrop={(e) => {
                 e.preventDefault();
                 setDragging(false);
-                handleFile(e.dataTransfer.files[0]);
+                handleFiles(e.dataTransfer.files);
               }}
               className={`relative grid aspect-[4/5] cursor-pointer place-items-center overflow-hidden rounded-xl border-2 border-dashed transition ${
                 dragging ? "border-rose bg-rose/5" : "border-stone-300 bg-stone-50 hover:border-stone-400"
@@ -121,28 +152,48 @@ export default function MemoryFormModal({ initial, onClose, onSave }: Props) {
               {src ? (
                 <>
                   <img src={src} alt="preview" className="absolute inset-0 h-full w-full object-cover" />
-                  <span className="absolute bottom-2 rounded-full bg-black/60 px-3 py-1 text-xs text-white">Klik untuk ganti foto</span>
+                  <span className="absolute bottom-2 rounded-full bg-black/60 px-3 py-1 text-xs text-white">Klik untuk tambah foto lain</span>
                 </>
               ) : (
                 <div className="p-4 text-center text-stone-500">
                   <div className="text-4xl">{loading ? "⏳" : "📷"}</div>
                   <p className="mt-2 text-sm font-medium">{loading ? "Memproses..." : "Klik atau seret foto ke sini"}</p>
-                  <p className="text-xs">JPG, PNG, WEBP</p>
+                  <p className="text-xs">JPG, PNG, WEBP — boleh banyak sekaligus</p>
                 </div>
               )}
-              <input ref={inputRef} type="file" accept="image/*" hidden onChange={(e) => handleFile(e.target.files?.[0])} />
+              <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={(e) => handleFiles(e.target.files ?? undefined)} />
             </div>
+
+            {files.length > 1 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {files.map((f, i) => (
+                  <div key={i} className="group relative h-16 w-16 overflow-hidden rounded-lg ring-1 ring-stone-300">
+                    <img src={f.src} alt="" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
+                      className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-[11px] text-white opacity-0 transition group-hover:opacity-100"
+                      aria-label="Hapus foto ini"
+                    >
+                      ×
+                    </button>
+                    {i === 0 && <span className="absolute bottom-0.5 left-0.5 rounded bg-black/60 px-1 text-[9px] text-white">1</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+
             <label className="mt-3 block">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-500">atau URL foto</span>
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-500">atau URL foto (untuk foto pertama)</span>
               <input
                 className={field}
                 value={src.startsWith("data:") ? "" : src}
-                onChange={(e) => setSrc(e.target.value)}
+                onChange={(e) => setFiles(e.target.value ? [{ src: e.target.value, name: title || "Kenangan baru" }] : [])}
                 placeholder="https://..."
               />
             </label>
 
-            <div className="mt-4 flex gap-4 rounded-xl bg-stone-100 p-3 text-sm">
+            <div className="mt-4 flex flex-wrap gap-4 rounded-xl bg-stone-100 p-3 text-sm">
               <label className="flex cursor-pointer items-center gap-2">
                 <input type="checkbox" checked={!hidden} onChange={(e) => setHidden(!e.target.checked)} className="h-4 w-4 accent-emerald-600" />
                 Tampil di galeri
@@ -157,7 +208,7 @@ export default function MemoryFormModal({ initial, onClose, onSave }: Props) {
           <div className="space-y-4">
             <label className="block">
               <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-500">Judul *</span>
-              <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Contoh: Liburan ke Bali" required />
+              <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Contoh: Kencan pertama di kafe" required />
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
@@ -172,25 +223,25 @@ export default function MemoryFormModal({ initial, onClose, onSave }: Props) {
             <div>
               <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-500">Kategori</span>
               <div className="flex flex-wrap gap-2">
-                {CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <button
                     type="button"
                     key={c}
                     onClick={() => setCategory(c)}
                     className={`rounded-full px-3 py-1.5 text-sm transition ${category === c ? "bg-ink text-white" : "bg-stone-100 hover:bg-stone-200"}`}
                   >
-                    {CATEGORY_EMOJI[c]} {c}
+                    {categoryEmoji(c)} {c}
                   </button>
                 ))}
               </div>
             </div>
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-500">Catatan</span>
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-500">Catatan / cerita</span>
               <textarea
                 className={field + " min-h-20 resize-none"}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Ceritakan sedikit tentang momen ini..."
+                placeholder="Ceritakan sedikit tentang momen Mario & Miranda ini..."
               />
             </label>
 
@@ -252,7 +303,7 @@ export default function MemoryFormModal({ initial, onClose, onSave }: Props) {
             disabled={!src || !title.trim() || !spotifyOk}
             className="rounded-full bg-rose px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {editing ? "Simpan Perubahan" : "Simpan Kenangan"}
+            {editing ? "Simpan Perubahan" : files.length > 1 ? `Simpan ${files.length} Foto` : "Simpan Kenangan"}
           </button>
         </div>
       </form>

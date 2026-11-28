@@ -1,18 +1,22 @@
 import type { Memory } from "../data";
-import { CATEGORY_EMOJI, formatDate } from "../data";
+import { categoryEmoji, formatDate } from "../data";
 
 interface Props {
   memory: Memory;
   index: number;
   favorite: boolean;
+  /** Hanya admin yang boleh mengubah favorit & menghapus */
+  isAdmin: boolean;
   onOpen: () => void;
   onToggleFav: () => void;
+  /** Dipanggil saat tamu menekan tombol terkunci */
+  onLocked: () => void;
   onDelete?: () => void;
 }
 
 const ROTATIONS = ["-rotate-2", "rotate-1", "-rotate-1", "rotate-2", "rotate-0"];
 
-export default function PhotoCard({ memory, index, favorite, onOpen, onToggleFav, onDelete }: Props) {
+export default function PhotoCard({ memory, index, favorite, isAdmin, onOpen, onToggleFav, onLocked, onDelete }: Props) {
   const rot = ROTATIONS[index % ROTATIONS.length];
   return (
     <div
@@ -32,7 +36,7 @@ export default function PhotoCard({ memory, index, favorite, onOpen, onToggleFav
             className="w-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
           <span className="absolute left-2 top-2 rounded-full bg-white/85 px-2.5 py-1 text-xs font-medium text-ink backdrop-blur">
-            {CATEGORY_EMOJI[memory.category]} {memory.category}
+            {categoryEmoji(memory.category)} {memory.category}
           </span>
           {memory.spotifyUrl && (
             <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-[#191414]/85 py-1 pl-1 pr-2.5 text-xs font-semibold text-white backdrop-blur">
@@ -44,7 +48,7 @@ export default function PhotoCard({ memory, index, favorite, onOpen, onToggleFav
             <span className="absolute bottom-2 right-2 rounded-full bg-amber-400 px-2 py-1 text-xs shadow">⭐</span>
           )}
           <div className="absolute right-2 top-2 flex gap-1.5">
-            {onDelete && (
+            {isAdmin && onDelete && (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -52,7 +56,7 @@ export default function PhotoCard({ memory, index, favorite, onOpen, onToggleFav
                 }}
                 className="grid h-8 w-8 place-items-center rounded-full bg-white/85 text-sm opacity-0 backdrop-blur transition group-hover:opacity-100 hover:bg-white"
                 aria-label="Hapus"
-                title="Hapus"
+                title="Hapus (admin)"
               >
                 🗑️
               </button>
@@ -60,15 +64,16 @@ export default function PhotoCard({ memory, index, favorite, onOpen, onToggleFav
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                onToggleFav();
+                if (isAdmin) onToggleFav();
+                else onLocked();
               }}
               className={`grid h-8 w-8 place-items-center rounded-full backdrop-blur transition hover:scale-110 ${
                 favorite ? "bg-rose text-white" : "bg-white/85 text-ink"
               }`}
               aria-label="Favorit"
-              title="Favorit"
+              title={isAdmin ? "Favorit" : "Favorit — khusus admin 🔒"}
             >
-              {favorite ? "♥" : "♡"}
+              {favorite ? "♥" : isAdmin ? "♡" : "🔒"}
             </button>
           </div>
         </div>
